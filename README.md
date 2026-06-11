@@ -37,7 +37,7 @@ pi -e ./index.ts
 After installing, just ask naturally:
 
 ```
-Search for 纷享销客 CRM 官网
+Search for 马斯克 最新动态
 ```
 
 Or use the tools directly:
@@ -45,13 +45,13 @@ Or use the tools directly:
 ### web_search — Single query
 
 ```
-web_search({ query: "fxiaoke CRM" })
+web_search({ query: "Elon Musk latest news" })
 ```
 
 ### web_search — Multiple queries (broader coverage)
 
 ```
-web_search({ queries: ["fxiaoke CRM features", "纷享销客 产品功能"] })
+web_search({ queries: ["Elon Musk Tesla news", "马斯克 SpaceX 最新进展"] })
 ```
 
 Multiple queries are deduplicated by URL automatically. Prefer this for comprehensive research.
