@@ -11,7 +11,8 @@
     "web-search",
     "bing",
     "bing-search",
-    "china"
+    "china",
+    "skill"
   ],
   "license": "MIT",
   "repository": {
@@ -25,6 +26,9 @@
   "pi": {
     "extensions": [
       "./index.ts"
+    ],
+    "skills": [
+      "./skills"
     ]
   },
   "peerDependencies": {
