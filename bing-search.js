@@ -15,6 +15,11 @@ const MAX_SNIPPET_LENGTH = 200;
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
+// Bing regional endpoints — cn.bing.com works in China but returns Chinese-filtered results.
+// www.bing.com returns global results but may be slow/blocked in China.
+// COOKIE_HEADER helps bypass Bing China's regional content gate for global queries.
+const BING_COOKIE = "SRCHHPGUSR=ADLT=DEMOTE&NRSLT=10&SRCHLANG=zh-cn";
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
 function htmlDecode(value) {
   return value
@@ -83,7 +88,10 @@ async function searchBing(query) {
     headers: {
       "User-Agent": UA,
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.5",
+      "Accept-Encoding": "gzip, deflate, br",
+      "Cache-Control": "no-cache",
+      Cookie: BING_COOKIE,
     },
     signal: AbortSignal.timeout(15_000),
   });

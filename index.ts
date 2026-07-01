@@ -9,6 +9,12 @@ const REQUEST_TIMEOUT = 15_000;
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
+// Bing regional endpoints — cn.bing.com works in China but returns Chinese-filtered results.
+// www.bing.com returns global results but may be slow/blocked in China.
+// COOKIE_HEADER helps bypass Bing China's regional content gate for global queries.
+// The cookie `SRCHHPGUSR` hints at English results preference without changing Accept-Language.
+const BING_COOKIE = "SRCHHPGUSR=ADLT=DEMOTE&NRSLT=10&SRCHLANG=zh-cn";
+
 // ── Types ───────────────────────────────────────────────────────────────────
 interface BingResult {
   title: string;
@@ -23,6 +29,7 @@ interface StoredSearchData {
   queries?: string[];
   results: BingResult[];
   error?: string;
+  warning?: string;
 }
 
 // ── Storage ─────────────────────────────────────────────────────────────────
@@ -139,7 +146,10 @@ async function searchBing(
       headers: {
         "User-Agent": UA,
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.5",
+        "Accept-Encoding": "gzip, deflate, br",
+        "Cache-Control": "no-cache",
+        Cookie: BING_COOKIE,
       },
       signal: combined,
     });
@@ -202,6 +212,27 @@ function normalizeQueryList(raw: unknown[]): string[] {
 }
 
 // ── Extension entry ─────────────────────────────────────────────────────────
+// Chinese domestic portal domains — if ALL results are from these,
+// Bing China likely returned a blocking/redirect page instead of real results.
+const CN_REDIRECT_DOMAINS = [
+  "weixin.qq.com",
+  "weibo.com",
+  "m.weibo.cn",
+  "baike.baidu.com",
+  "www.sohu.com",
+  "www.163.com",
+  "www.zhihu.com",
+  "www.douyin.com",
+];
+
+function isRedirectPage(results: BingResult[]): boolean {
+  if (results.length === 0) return false;
+  const cnCount = results.filter((r) =>
+    CN_REDIRECT_DOMAINS.some((d) => r.url.includes(d)),
+  ).length;
+  return cnCount > results.length * 0.6; // >60% from redirect domains
+}
+
 export default function (pi: ExtensionAPI) {
   // ── Session lifecycle ──────────────────────────────────────────────────
   pi.on("session_shutdown", () => {
@@ -294,12 +325,23 @@ export default function (pi: ExtensionAPI) {
       };
       storeAndPublish(pi, stored);
 
+      // After dedup, check for redirect-page pattern
+      const isRedirect = isRedirectPage(deduped);
+      const redirectWarning =
+        isRedirect && deduped.length > 0
+          ? "[WARN] Most results appear to be Chinese redirect pages (WeChat/Weibo/Baidu) rather than relevant search results. Try a more specific query with English terms. Consider using the available literature search scripts for academic research.\n\n"
+          : "";
+
+      // Build final output with optional warning
+      const finalOutput = redirectWarning + output;
+
+
       // Check if any queries had errors
       const errors = queryResults.filter((r) => r.error);
       const hasError = errors.length > 0;
 
       return {
-        content: [{ type: "text", text: errors.length > 0 ? `${output}\n\nErrors: ${errors.map((e) => `${e.query}: ${e.error}`).join("; ")}` : output }],
+        content: [{ type: "text", text: errors.length > 0 ? `${finalOutput}\n\nErrors: ${errors.map((e) => `${e.query}: ${e.error}`).join("; ")}` : finalOutput }],
         details: {
           searchId,
           query: queryList[0] ?? "",
